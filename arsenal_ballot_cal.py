@@ -14,7 +14,10 @@ Usage:
     arsenal_ballot_cal.py -o out.ics               # fetch live
     arsenal_ballot_cal.py --from-json resp.json -o out.ics   # offline / testing
 """
-import argparse, datetime as dt, hashlib, json, sys, urllib.error, urllib.request
+import argparse, datetime as dt, json, urllib.error, urllib.request
+from zoneinfo import ZoneInfo
+
+LONDON = ZoneInfo("Europe/London")
 
 API = "https://afc-prd.graph.arsenal.com/graphql"
 QUERY = """
@@ -88,7 +91,7 @@ def ballots(items):
         t = (c.get("metaData") or {}).get("fixtureTicketing") or {}
         d = c.get("fixtureDetails") or {}
         opens, closes = parse_dt(t.get("ballotOpenDate")), parse_dt(t.get("ballotCloseDate"))
-        if not opens or (t.get("ballot") or "").lower() == "notavailable" or not is_home(d):
+        if not opens or not is_home(d):  # status stays "notAvailable" until a ballot opens, so rely on the dates
             continue
         opp = d.get("opponent") or {}
         slug = (it.get("seo") or {}).get("slug")
@@ -137,7 +140,7 @@ def build_ics(rows, close_events=True, alert_mins=15, now=None):
 
     for r in sorted(rows, key=lambda r: r["opens"]):
         when = f" ({r['match']:%a %d %b %Y})" if r["match"] else ""
-        closes = f"\nCloses: {r['closes']:%a %d %b %H:%M} UTC" if r["closes"] else ""
+        closes = f"\nCloses: {r['closes'].astimezone(LONDON):%a %d %b %H:%M} UK time" if r["closes"] else ""
         desc = f"Ballot registration for Arsenal v {r['opponent']}{when} is open.{closes}\nRegister: {r['link']}"
         event(f"open-{r['id']}", r["opens"], 30, f"🎟️ Ballot OPEN: Arsenal v {r['opponent']}", desc, r["link"], alert_mins)
         if close_events and r["closes"]:

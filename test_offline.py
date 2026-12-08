@@ -8,8 +8,8 @@ def item(i, venue, opens, ballot="open"):
 items = [item("a", "H", "2027-01-05T09:00:00Z"), item("b", "A", "2027-01-05T09:00:00Z"),
          item("c", "H", None), item("d", "H", "2027-01-05T09:00:00Z", "notAvailable")]
 rows = list(m.ballots(items))
-assert [r["id"] for r in rows] == ["a"], rows
+assert [r["id"] for r in rows] == ["a", "d"], rows  # d: status notAvailable but dated = upcoming ballot
 ics = m.build_ics(rows, now=dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc))
-assert ics.count("BEGIN:VEVENT") == 2 and "Chelsea\\, FC" in ics and "URL:https://tix/a" in ics
+assert ics.count("BEGIN:VEVENT") == 4 and "Chelsea\\, FC" in ics and "URL:https://tix/a" in ics
 assert all(len(l.encode()) <= 75 for l in ics.split("\r\n"))
 print(ics); print("OK")
