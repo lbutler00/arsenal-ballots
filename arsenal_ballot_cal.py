@@ -71,6 +71,16 @@ def is_home(details):
     return v in ("h", "home") or v.startswith("home") or "emirates" in (details.get("venue") or "").lower()
 
 
+def log_fixtures(items):
+    """Print every fixture's ticketing fields, to help debug in CI logs."""
+    for it in items:
+        c = it.get("customTypeData") or {}
+        t = (c.get("metaData") or {}).get("fixtureTicketing") or {}
+        d = c.get("fixtureDetails") or {}
+        print("FIX", d.get("fixtureDate"), d.get("venueType1"), (d.get("opponent") or {}).get("clubName"),
+              "| ballot:", t.get("ballot"), t.get("ballotOpenDate"), "->", t.get("ballotCloseDate"))
+
+
 def ballots(items):
     """Yield dicts for home fixtures with a usable ballot window."""
     for it in items:
@@ -150,7 +160,9 @@ def main():
         items = j if isinstance(j, list) else j["data"]["getLiveReportsListByFilters"]["data"]
     else:
         items = fetch_all(a.months)
-    rows = list(ballots(items))
+    log_fixtures(items)
+    now = dt.datetime.now(dt.timezone.utc)
+    rows = [r for r in ballots(items) if (r["closes"] or r["opens"]) > now]
     open(a.output, "w", newline="").write(build_ics(rows, not a.no_close_events))
     print(f"{len(items)} fixtures read, {len(rows)} home ballots -> {a.output}")
 
